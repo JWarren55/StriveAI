@@ -1,5 +1,5 @@
 from ollama import chat
-import embedding_experiment
+import experiment.embedding_experiment as embedding_experiment
 
 INSTRUCTIONS = """
     Answer the question using only information found in the CONTEXT section.

@@ -1,25 +1,32 @@
+from embedding_model import EmbeddingModel
+from vector_utils import cosine_similarity
+from validators import validate_string, validate_positive_integer
+
 class KnowledgeBase:
     def __init__(self):
+        self.encoder = EmbeddingModel()
+        
         self.information = {}
         self.topics = {}
-        self.knowledge_unit = {}
+        self.knowledge_units = {}
         
         self.next_information_id = 0
     
     ## add information to the knowledge base
     def add_information(self, information, source):
         
-        ## information adn source must be a string
-        if not (isinstance(information, str)) or not (isinstance(source, str)):
-            raise TypeError("Information and source must be a string value")
-        ## information and source cannot be empty
-        if not information.strip() or not source.strip():
-            raise ValueError("Information and source cannot be an empty string")
-          
+        ## validate input
+        validate_string(information, "information")
+        validate_string(source, "information source")
+        
+        ## prepare and store data to be stored
+        embedding = self.encoder.encode(information)
         self.next_information_id += 1
+        
         self.information[self.next_information_id] = {
             "information": information, 
-            "source": source
+            "source": source,
+            "embedding": embedding
         }
     
         return self.next_information_id
@@ -31,8 +38,36 @@ class KnowledgeBase:
         except KeyError:
             raise KeyError(f"Information ID {information_id} does not exist")
 
-    def search(self):
-        pass
+    def search(self, question, return_size):
+        ## validate input
+        validate_string(question, "question")
+        validate_positive_integer(return_size, "return size")
+        
+        ## find information relating to a question
+        q_embeddings = self.encoder.encode(question)
+        similarities = []
+        
+        for id, values in self.information.items():
+            ## Get the similarities of information and question
+            similarities.append((id, cosine_similarity(q_embeddings, values["embedding"])))
+        
+        ## sort index from most to least similar
+        top_k_results = sorted(similarities, key=lambda information: information[1], reverse=True)[:return_size]
+    
+        ## context given to AI
+        results = []
+    
+        for id, similarity in top_k_results:
+            info = self.information[id]["information"]
+            ## Build context
+            results += (
+                f"[{id}]\n"
+                f"Information: {info}\n"
+                f"Source: {self.information[id]['source']}\n"
+                f"Similarity: {similarity:.4f}\n\n"
+            )
+        
+        return results
 
     def add_topic(self):
         pass
@@ -46,12 +81,10 @@ class KnowledgeBase:
 if __name__ == "__main__":
     kb = KnowledgeBase()
 
-id1 = kb.add_information("Glycolysis", "Lecture 1")
-id2 = kb.add_information("ATP synthesis", "Lecture 2")
+    note_id = kb.add_information(
+        "ATP synthase uses a proton gradient.",
+        "Lecture 1"
+    )
 
-kb.remove_information(id1)
-
-id3 = kb.add_information("Fermentation", "Lecture 3")
-
-print(kb.information)
-print(id3)
+    print(kb.information[note_id]["information"])
+    print(kb.information[note_id]["embedding"].shape)
