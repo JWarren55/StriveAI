@@ -1,6 +1,6 @@
 from embedding_model import EmbeddingModel
 from vector_utils import cosine_similarity
-from validators import validate_string, validate_positive_integer
+from validators import validate_string, validate_positive_integer, validate_numeric_range
 
 class KnowledgeBase:
     def __init__(self):
@@ -38,10 +38,11 @@ class KnowledgeBase:
         except KeyError:
             raise KeyError(f"Information ID {information_id} does not exist")
 
-    def search(self, question, return_size):
+    def search(self, question, return_size, min_similarity=0.5):
         ## validate input
         validate_string(question, "question")
         validate_positive_integer(return_size, "return size")
+        validate_numeric_range(min_similarity, "min similarity", -1, 1)
         
         ## find information relating to a question
         q_embeddings = self.encoder.encode(question)
@@ -49,7 +50,9 @@ class KnowledgeBase:
         
         for id, values in self.information.items():
             ## Get the similarities of information and question
-            similarities.append((id, cosine_similarity(q_embeddings, values["embedding"])))
+            sim = cosine_similarity(q_embeddings, values["embedding"])
+            if sim >= min_similarity:
+                similarities.append((id, sim))
         
         ## sort index from most to least similar
         top_k_results = sorted(similarities, key=lambda information: information[1], reverse=True)[:return_size]
@@ -60,12 +63,12 @@ class KnowledgeBase:
         for id, similarity in top_k_results:
             info = self.information[id]["information"]
             ## Build context
-            results += (
-                f"[{id}]\n"
-                f"Information: {info}\n"
-                f"Source: {self.information[id]['source']}\n"
-                f"Similarity: {similarity:.4f}\n\n"
-            )
+            results.append({
+                "id": id,
+                "information": info,
+                "source": self.information[id]['source'],
+                "similarity": float(similarity)
+            })
         
         return results
 
