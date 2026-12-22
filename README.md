@@ -95,7 +95,7 @@ StriveAI/
 
 ### Phase 2 — AI Tutor and Information Ingestion
 
-- [ ] Modular LLM provider
+- [x] Modular LLM provider
 - [ ] AI tutor orchestration
 - [ ] Prompt construction and source attribution
 - [ ] PDF ingestion
